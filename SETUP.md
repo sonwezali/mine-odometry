@@ -7,6 +7,7 @@ Follow the section for your operating system below:
 - [Windows Setup (WSL2 + Docker Desktop + VS Code)](#windows-setup-step-by-step)
 - [Linux + NVIDIA Setup](#linux--nvidia-setup)
 - [Verify Your Setup Inside the Container](#verify-your-setup-inside-the-container)
+- [Git Branching Workflow](#git-branching-workflow)
 - [Daily Workflow & Troubleshooting](#daily-workflow--troubleshooting)
 
 ---
@@ -118,6 +119,32 @@ To test that Gazebo's GUI opens cleanly on your screen:
 gz sim -v 4 empty.sdf
 ```
 You should see the Gazebo Harmonic window appear. Close it with `Ctrl+C` in the terminal.
+
+---
+
+## Git Branching Workflow
+
+> **Rule:** Never commit or push directly to `main`. Always work on your own branch and merge via a **Pull Request** on GitHub.
+
+1. **Before starting new work**, update `main` and create a branch named after your track or feature (for example, `sim/husky-world`, `ekf/online-calib`, or `ml/hessian-net`):
+   ```bash
+   git checkout main
+   git pull origin main
+   git checkout -b <your-name>/<short-feature-name>
+   ```
+2. **Save and push your changes** regularly:
+   ```bash
+   git status
+   git add <files-you-changed>
+   git commit -m "short description of what you changed"
+   git push -u origin <your-name>/<short-feature-name>
+   ```
+3. **Merge into `main`**: Open a **Pull Request** on GitHub and let the team review before merging.
+4. **Stay up to date** with other teammates' merged work:
+   ```bash
+   git fetch origin
+   git merge origin/main
+   ```
 
 ---
 
