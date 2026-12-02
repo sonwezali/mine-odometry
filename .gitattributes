@@ -1,0 +1,15 @@
+# Ensure consistent LF line endings across Linux and Windows
+* text=auto eol=lf
+
+# Binary files
+*.pdf binary
+*.png binary
+*.jpg binary
+*.bag binary
+*.mcap binary
+*.db3 binary
+*.pt binary
+*.pth binary
+*.dae binary
+*.stl binary
+*.obj binary

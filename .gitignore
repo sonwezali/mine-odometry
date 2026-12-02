@@ -1,0 +1,28 @@
+# ROS 2 colcon build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+
+# Large data & model artifacts (store outside git)
+*.mcap
+*.db3
+*.bag
+bags/
+datasets/
+*.pt
+*.pth
+*.ckpt
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
