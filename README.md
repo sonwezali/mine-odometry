@@ -10,7 +10,7 @@ Autonomous GPS-denied state estimation and navigation for a **Clearpath Husky A2
 ## Repository Structure
 
 ```text
-term_project/
+mine-odometry/
 ├── .devcontainer/              # Shared Docker image + Linux/WSL2 VS Code Dev Container configs
 ├── SETUP.md                    # Step-by-step environment setup for Windows (WSL2) & Linux
 ├── project_description_form.pdf

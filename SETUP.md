@@ -24,7 +24,7 @@ Follow the section for your operating system below:
 
 ## Windows Setup (Step-by-Step)
 
-> **Important Rule:** Always keep the project folder **inside WSL2 (Ubuntu)** (for example, `~/term_project`), **not** in `C:\Users\...`. Putting ROS/Docker projects on `C:\` makes builds and Gazebo simulations very slow and causes file-permission bugs.
+> **Important Rule:** Always keep the project folder **inside WSL2 (Ubuntu)** (for example, `~/mine-odometry`), **not** in `C:\Users\...`. Putting ROS/Docker projects on `C:\` makes builds and Gazebo simulations very slow and causes file-permission bugs.
 
 ### Step 1: Install WSL2 (Ubuntu)
 1. Open **PowerShell as Administrator** (Start menu → type `PowerShell` → right-click → **Run as administrator**).
@@ -53,13 +53,14 @@ Follow the section for your operating system below:
 2. Make sure you are in your Linux home directory (`~`) and clone the repo there:
    ```bash
    cd ~
-   git clone <YOUR_REPO_URL> term_project
-   cd term_project
+   git clone git@github.com:sonwezali/mine-odometry.git
+   cd mine-odometry
    ```
-   *(Double-check by running `pwd`. It should print `/home/<your-username>/term_project`—**not** `/mnt/c/...`.)*
+   *(If you haven't set up SSH keys with GitHub in WSL2 yet, you can use HTTPS instead: `git clone https://github.com/sonwezali/mine-odometry.git`.)*
+   *(Double-check by running `pwd`. It should print `/home/<your-username>/mine-odometry`—**not** `/mnt/c/...`.)*
 
 ### Step 5: Open in VS Code Dev Container
-1. From that same Ubuntu terminal inside `~/term_project`, run:
+1. From that same Ubuntu terminal inside `~/mine-odometry`, run:
    ```bash
    code .
    ```
