@@ -3,7 +3,6 @@ version: 0
 system:
   hosts:
     - hostname: cpr-a200-0000
-      ip: 192.168.131.1
   ros2:
     namespace: a200_0000
 platform:
@@ -33,7 +32,6 @@ sensors:
     ros_parameters:
       microstrain_inertial_driver:
         imu_frame_id: imu_0_link
-        port: /dev/microstrain_main
         use_enu_frame: true
   lidar3d:
   - model: velodyne_lidar
@@ -45,8 +43,6 @@ sensors:
     ros_parameters:
       velodyne_driver_node:
         frame_id: lidar3d_0_laser
-        device_ip: 192.168.131.25
-        port: 2368
         model: VLP16
       velodyne_transform_node:
         model: VLP16
