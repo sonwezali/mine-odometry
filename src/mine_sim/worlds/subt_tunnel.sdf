@@ -1,0 +1,500 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.7">
+  <world name="subt_tunnel">
+    <physics type="ode">
+      <max_step_size>0.003</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <plugin name="gz::sim::systems::Physics" filename="libgz-sim-physics-system.so" />
+    <plugin name="gz::sim::systems::UserCommands" filename="libgz-sim-user-commands-system.so" />
+    <plugin name="gz::sim::systems::SceneBroadcaster" filename="libgz-sim-scene-broadcaster-system.so" />
+    <plugin name="gz::sim::systems::Sensors" filename="libgz-sim-sensors-system.so">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin name="gz::sim::systems::Imu" filename="libgz-sim-imu-system.so" />
+    <plugin name="gz::sim::systems::NavSat" filename="libgz-sim-navsat-system.so" />
+    <scene>
+      <ambient>0.5 0.5 0.5 1</ambient>
+      <background>0 0 0 1</background>
+      <shadows>0</shadows>
+      <grid>false</grid>
+    </scene>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>-22.986687</latitude_deg>
+      <longitude_deg>-43.202501</longitude_deg>
+      <elevation>0</elevation>
+      <heading_deg>0</heading_deg>
+    </spherical_coordinates>
+    <include>
+      <static>true</static>
+      <name>staging_area</name>
+      <pose>0 0 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/subt_tunnel_staging_area</uri>
+    </include>
+    <include>
+      <name>barrier_0_-1</name>
+      <pose>8.0 -11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_0_1</name>
+      <pose>8.0 11 0 0 0 0 </pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_1_-1</name>
+      <pose>3.7 -11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_1_1</name>
+      <pose>3.7 11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_2_-1</name>
+      <pose>-0.5999999999999996 -11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_2_1</name>
+      <pose>-0.5999999999999996 11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_3_-1</name>
+      <pose>-4.899999999999999 -11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_3_1</name>
+      <pose>-4.899999999999999 11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_4_-1</name>
+      <pose>-9.2 -11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_4_1</name>
+      <pose>-9.2 11 0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_-9.5_-2</name>
+      <pose>10.5 -8.6 0 0 0 1.5707963267948966</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_-9.5_2</name>
+      <pose>10.5 8.6 0 0 0 1.5707963267948966</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_-32_-2</name>
+      <pose>-12 -8.6 0 0 0 1.5707963267948966</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_-32_-1</name>
+      <pose>-12 -4.3 0 0 0 1.5707963267948966</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_-32_0</name>
+      <pose>-12 0.0 0 0 0 1.5707963267948966</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_-32_1</name>
+      <pose>-12 4.3 0 0 0 1.5707963267948966</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <name>barrier_-32_2</name>
+      <pose>-12 8.6 0 0 0 1.5707963267948966</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Jersey%20Barrier</uri>
+    </include>
+    <include>
+      <static>true</static>
+      <name>base_station</name>
+      <pose>-8 0 0 0 0 -1.5708</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Base%20Station</uri>
+    </include>
+    <include>
+      <name>artifact_origin</name>
+      <pose>10 0 0.0 0 0 0</pose>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fiducial</uri>
+    </include>
+    <include>
+      <name>tile_88</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%2090-degree%20Turn</uri>
+      <pose>0.000000 100.000000 0.000000 0 0 1.570796</pose>
+    </include>
+    <include>
+      <name>tile_91</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>20.000000 89.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_116</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%202</uri>
+      <pose>0.000000 80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_117</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%2090-degree%20Turn</uri>
+      <pose>20.000000 80.000000 0.000000 0 0 4.712389</pose>
+    </include>
+    <include>
+      <name>tile_118</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%2090-degree%20Turn</uri>
+      <pose>40.000000 80.000000 0.000000 0 0 4.712389</pose>
+    </include>
+    <include>
+      <name>tile_119</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>29.000000 80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>phone_1</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Samsung%20J8%20Black</uri>
+      <pose>34.000000 80.000000 0.004000 -1.570796 0 -0.523599</pose>
+    </include>
+    <include>
+      <name>tile_120</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>60.000000 80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_121</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>49.000000 80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_140</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>0.000000 60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_141</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>-11.000000 60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_142</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>20.000000 60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_143</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>20.000000 49.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_144</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>40.000000 60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_145</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>60.000000 60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_146</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%205</uri>
+      <pose>80.000000 60.000000 0.000000 0 0 1.570796</pose>
+    </include>
+    <include>
+      <name>tile_161</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>0.000000 40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_162</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>-11.000000 40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>extinguisher_3</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire%20Extinguisher</uri>
+      <pose>2.100000 37.000000 0.004000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_163</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%202</uri>
+      <pose>20.000000 40.000000 0.000000 0 0 4.712389</pose>
+    </include>
+    <include>
+      <name>tile_164</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>20.000000 29.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_165</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>40.000000 40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_166</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>29.000000 40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_167</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>51.000000 40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_168</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Constrained%20Tunnel%20Tile%20Short</uri>
+      <pose>60.000000 40.000000 0.000000 0 0 3.141593</pose>
+    </include>
+    <include>
+      <name>tile_169</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>80.000000 40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_170</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>69.000000 40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_171</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>80.000000 51.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_189</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%202</uri>
+      <pose>0.000000 20.000000 0.000000 0 0 1.570796</pose>
+    </include>
+    <include>
+      <name>tile_190</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%202</uri>
+      <pose>20.000000 20.000000 0.000000 0 0 4.712389</pose>
+    </include>
+    <include>
+      <name>tile_191</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>40.000000 20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_192</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>29.000000 20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>backpack_1</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/JanSport%20Backpack%20Red</uri>
+      <pose>41.000000 14.000000 0.004000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_193</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>60.000000 20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_194</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>80.000000 20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_211</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>20.000000 0.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_212</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>40.000000 0.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_213</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%2090-degree%20Turn</uri>
+      <pose>60.000000 0.000000 0.000000 0 0 3.141593</pose>
+    </include>
+    <include>
+      <name>tile_214</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>80.000000 0.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_215</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>69.000000 0.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_216</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%205</uri>
+      <pose>100.000000 0.000000 0.000000 0 0 1.570796</pose>
+    </include>
+    <include>
+      <name>tile_233</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%202</uri>
+      <pose>0.000000 -20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_234</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>20.000000 -20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_235</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>40.000000 -20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_236</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%2090-degree%20Turn</uri>
+      <pose>60.000000 -20.000000 0.000000 0 0 3.141593</pose>
+    </include>
+    <include>
+      <name>tile_237</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>60.000000 -9.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_238</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>80.000000 -20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_239</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>69.000000 -20.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_262</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%2090-degree%20Turn</uri>
+      <pose>0.000000 -40.000000 0.000000 0 0 3.141593</pose>
+    </include>
+    <include>
+      <name>tile_263</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>-11.000000 -40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_264</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%202</uri>
+      <pose>20.000000 -40.000000 0.000000 0 0 3.141593</pose>
+    </include>
+    <include>
+      <name>tile_265</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>9.000000 -40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_266</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%2090-degree%20Turn</uri>
+      <pose>40.000000 -40.000000 0.000000 0 0 1.570796</pose>
+    </include>
+    <include>
+      <name>tile_267</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>60.000000 -40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_268</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>60.000000 -29.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_269</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>80.000000 -40.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_293</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>0.000000 -60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_294</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>0.000000 -49.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_295</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>-11.000000 -60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_296</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%205</uri>
+      <pose>20.000000 -60.000000 0.000000 0 0 4.712389</pose>
+    </include>
+    <include>
+      <name>tile_297</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>40.000000 -60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_298</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>40.000000 -49.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_299</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%202</uri>
+      <pose>60.000000 -60.000000 0.000000 0 0 3.141593</pose>
+    </include>
+    <include>
+      <name>tile_300</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>80.000000 -60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_301</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>69.000000 -60.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_317</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>0.000000 -80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_318</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>-11.000000 -80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_319</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>20.000000 -80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_320</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>20.000000 -69.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_321</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>40.000000 -80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_322</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Rough%20Tunnel%20Tile%204-way%20Intersection</uri>
+      <pose>60.000000 -80.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_323</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%20Blocker</uri>
+      <pose>60.000000 -69.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    <include>
+      <name>tile_339</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Tunnel%20Tile%201</uri>
+      <pose>0.000000 -100.000000 0.000000 0 0 0.000000</pose>
+    </include>
+    </world>
+</sdf>
