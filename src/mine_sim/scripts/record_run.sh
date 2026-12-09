@@ -52,6 +52,10 @@ case "$DRIVE" in
   *) echo "unknown drive: $DRIVE"; exit 1 ;;
 esac
 
+# Wait until the sim is publishing, otherwise the recorder can subscribe too early and miss topics (seen with tf)
+wait_for() { timeout 60 ros2 topic echo "$1" --once > /dev/null 2>&1 || { echo "no message on $1 after 60 s - is the sim running?"; exit 1; }; }
+for t in /clock /ground_truth/odom /a200_0000/tf /a200_0000/sensors/lidar3d_0/points; do wait_for "$t"; done
+sleep 2
 ros2 bag record -o "$OUT/$NAME" "${TOPICS[@]}" < /dev/null > "/tmp/record_$NAME.log" 2>&1 &
 REC=$!
 trap 'kill -TERM $REC 2>/dev/null; wait $REC' EXIT
@@ -59,3 +63,6 @@ sleep 3
 case "$DRIVE" in calib) drive_calib ;; route:*) drive_route "$@" ;; esac
 kill -TERM $REC; wait $REC; trap - EXIT
 ros2 bag info "$OUT/$NAME"
+if ros2 bag info "$OUT/$NAME" | grep -q "Count: 0 "; then
+  echo "WARNING: some topics have 0 messages:"; ros2 bag info "$OUT/$NAME" | grep "Count: 0 "
+fi
