@@ -10,6 +10,11 @@ if [ -f "$PKG/config/robot.yaml" ]; then
 else
   echo "WARN: $PKG/config/robot.yaml not found, using existing $SETUP/robot.yaml"
 fi
+# CLEARPATH_EKF=0 turns off Clearpath's robot_localization EKF, so our own EKF (mine_ekf) can publish odom -> base_link
+if [ "${CLEARPATH_EKF:-1}" = "0" ]; then
+  sed -i 's/^platform:$/platform:\n  enable_ekf: false/' "$SETUP/robot.yaml"
+  echo "Clearpath EKF disabled"
+fi
 ros2 run clearpath_generator_common generate_description -s "$SETUP"
 ros2 run clearpath_generator_common generate_semantic_description -s "$SETUP"
 ros2 run clearpath_generator_gz generate_launch -s "$SETUP"
