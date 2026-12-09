@@ -1,7 +1,7 @@
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
+from launch.actions import (ExecuteProcess, DeclareLaunchArgument, IncludeLaunchDescription,
                             SetEnvironmentVariable)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
@@ -31,4 +31,6 @@ def generate_launch_description():
         Node(package='ros_gz_bridge', executable='parameter_bridge', name='ground_truth_bridge',
              arguments=['/ground_truth/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry'],
              parameters=[{'use_sim_time': True}], output='screen'),
+        ExecuteProcess(cmd=['python3', os.path.join(os.path.dirname(WORLDS), 'scripts', 'imu_corruptor.py'),
+                            '--ros-args', '-p', 'use_sim_time:=true'], output='screen'),
     ])
