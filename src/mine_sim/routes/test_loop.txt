@@ -1,0 +1,10 @@
+# test world loop: staging -> long tunnel -> mud junction (20,60) -> grid loop -> back to start
+0 0
+20 0
+20 40
+20 60
+40 60
+40 40
+20 40
+20 0
+0 0
