@@ -3,7 +3,7 @@ project(mine_sim)
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY config launch worlds
+install(DIRECTORY config launch routes scripts worlds
   DESTINATION share/${PROJECT_NAME}
 )
 
