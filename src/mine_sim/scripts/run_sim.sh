@@ -14,6 +14,9 @@ ros2 run clearpath_generator_common generate_description -s "$SETUP"
 ros2 run clearpath_generator_common generate_semantic_description -s "$SETUP"
 ros2 run clearpath_generator_gz generate_launch -s "$SETUP"
 ros2 run clearpath_generator_gz generate_param -s "$SETUP"
+# Injected wheel scale error: controller assumes a 4% larger wheel radius, so wheel odometry overestimates distance by 4%
+sed -i -E 's/^(\s*)(left|right)_wheel_radius_multiplier: 1.0/\1\2_wheel_radius_multiplier: 1.04/' "$SETUP/platform/config/control.yaml"
+grep -n "radius_multiplier" "$SETUP/platform/config/control.yaml"
 # Clearpath hardcodes 20 Hz for 3D lidars (no robot.yaml option yet); use 10 Hz like a real VLP-16
 # Effective range in a dusty mine is short; 15 m makes long straight tunnels degenerate for scan matching
 sed -i '/velodyne_lidar name=/ { s/update_rate="20"/update_rate="10"/; s/max_range="130.0"/max_range="15.0"/ }' "$SETUP/robot.urdf.xacro"
