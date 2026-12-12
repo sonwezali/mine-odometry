@@ -46,7 +46,12 @@ drive_route() {
 case "$DRIVE" in
   none)
     echo "Recording to $OUT/$NAME. Drive by hand, Ctrl+C to stop."
-    exec ros2 bag record -o "$OUT/$NAME" "${TOPICS[@]}" ;;
+    trap true INT   # let Ctrl+C stop only the recorder, then show the summary
+    ros2 bag record -o "$OUT/$NAME" "${TOPICS[@]}" || true
+    trap - INT
+    ros2 bag info "$OUT/$NAME"
+    if ros2 bag info "$OUT/$NAME" | grep -q "Count: 0 "; then echo "WARNING: some topics have 0 messages"; fi
+    exit 0 ;;
   calib) ;;
   route:*) ROUTE="${DRIVE#route:}"; [ -f "$ROUTE" ] || { echo "route file not found: $ROUTE"; exit 1; } ;;
   *) echo "unknown drive: $DRIVE"; exit 1 ;;
