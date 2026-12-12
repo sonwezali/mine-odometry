@@ -3,12 +3,15 @@
 
 Keeps only the tunnel tile <include> blocks of the SubT world and puts them
 under the system plugins used by clearpath_gz's warehouse world.
-usage: make_subt_world.py <subt_world.sdf> <out.sdf> <world_name>
+usage: make_subt_world.py <subt_world.sdf> <out.sdf> <world_name> [radius_m]
+radius_m keeps only includes within this distance of the origin (the staging area).
 """
 import sys
 import xml.etree.ElementTree as ET
 
+import math
 src, dst, name = sys.argv[1], sys.argv[2], sys.argv[3]
+radius = float(sys.argv[4]) if len(sys.argv) > 4 else float('inf')
 subt_world = ET.parse(src).getroot().find('world')
 
 HEADER = """<sdf version="1.7">
@@ -48,6 +51,9 @@ out = ET.fromstring(HEADER.replace('WORLD_NAME', name))
 world = out.find('world')
 count = 0
 for inc in subt_world.findall('include'):
+    x, y = [float(v) for v in inc.find('pose').text.split()[:2]]
+    if math.hypot(x, y) > radius:
+        continue
     uri = inc.find('uri')
     uri.text = (uri.text.strip()
                 .replace('fuel.ignitionrobotics.org', 'fuel.gazebosim.org')
