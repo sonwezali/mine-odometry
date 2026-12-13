@@ -71,4 +71,13 @@ rclcpp_components_register_node(odometry_component PLUGIN "kiss_icp_ros::Odometr
 install(TARGETS odometry_component LIBRARY DESTINATION lib RUNTIME DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch rviz config DESTINATION share/${PROJECT_NAME}/)
 
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_registration_hessian test/test_registration_hessian.cpp)
+  if(TARGET test_registration_hessian)
+    target_compile_features(test_registration_hessian PRIVATE cxx_std_20)
+    target_link_libraries(test_registration_hessian kiss_icp_core)
+  endif()
+endif()
+
 ament_package()

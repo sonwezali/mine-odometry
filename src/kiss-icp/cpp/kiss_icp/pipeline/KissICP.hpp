@@ -82,6 +82,9 @@ public:
 
     const Sophus::SE3d &delta() const { return last_delta_; }
     Sophus::SE3d &delta() { return last_delta_; }
+
+    const RegistrationStats &last_registration_stats() const { return registration_.last_stats(); }
+
     void Reset();
 
 private:

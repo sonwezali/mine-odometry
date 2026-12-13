@@ -83,6 +83,8 @@ void KissICP::Reset() {
     // Reset adaptive threshold (it will start fresh)
     adaptive_threshold_ =
         AdaptiveThreshold(config_.initial_threshold, config_.min_motion_th, config_.max_range);
+
+    registration_.ResetStats();
 }
 
 }  // namespace kiss_icp::pipeline

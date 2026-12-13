@@ -23,12 +23,19 @@
 #pragma once
 
 #include <Eigen/Core>
+#include <cstdint>
 #include <sophus/se3.hpp>
 #include <vector>
 
 #include "VoxelHashMap.hpp"
 
 namespace kiss_icp {
+
+struct RegistrationStats {
+    Eigen::Matrix<double, 6, 6> hessian = Eigen::Matrix<double, 6, 6>::Zero();
+    uint32_t num_correspondences = 0;
+    double residual_rms = 0.0;
+};
 
 struct Registration {
     explicit Registration(int max_num_iteration, double convergence_criterion, int max_num_threads);
@@ -39,8 +46,12 @@ struct Registration {
                                   const double max_correspondence_distance,
                                   const double kernel_scale);
 
+    const RegistrationStats &last_stats() const { return last_stats_; }
+    void ResetStats() { last_stats_ = RegistrationStats{}; }
+
     int max_num_iterations_;
     double convergence_criterion_;
     int max_num_threads_;
+    RegistrationStats last_stats_;
 };
 }  // namespace kiss_icp
