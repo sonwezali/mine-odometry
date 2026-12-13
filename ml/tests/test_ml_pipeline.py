@@ -1,9 +1,13 @@
 """Unit tests for the ml/ learned degeneracy pipeline."""
 
+import math
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 import torch
 
+from ml.data.extract_dataset import compute_gt_body_delta, find_bag_dirs, quat_to_yaw, wrap_angle
 from ml.features import FEATURE_DIM, FEATURE_NAMES, FeatureScaler, extract_features
 from ml.models import (
     DegeneracyPredictor,
@@ -235,3 +239,71 @@ def test_handcrafted_degeneracy_model_behavior():
     assert var_nan[0] == 2.5
     assert var_nan[1] == nominal[1]
     assert var_nan[2] == nominal[2]
+
+
+def test_wrap_angle_normalizes_to_minus_pi_pi():
+    assert math.isclose(wrap_angle(0.0), 0.0, abs_tol=1e-12)
+    assert math.isclose(wrap_angle(2.0 * math.pi), 0.0, abs_tol=1e-12)
+    assert math.isclose(wrap_angle(-2.0 * math.pi), 0.0, abs_tol=1e-12)
+    assert math.isclose(wrap_angle(3.0 * math.pi / 2.0), -math.pi / 2.0, abs_tol=1e-12)
+    assert math.isclose(wrap_angle(-3.0 * math.pi / 2.0), math.pi / 2.0, abs_tol=1e-12)
+    assert math.isclose(wrap_angle(5.0 * math.pi / 4.0), -3.0 * math.pi / 4.0, abs_tol=1e-12)
+
+
+def test_compute_gt_body_delta_rotated_frame_interpolation_and_wrap():
+    # Robot starts at (1, 2) facing +90 deg (yaw = pi/2), moves +2 m along world +y
+    # (which is +2 m along body +x) and -1 m along world +x (which is +1 m along body +y),
+    # while rotating +0.2 rad.
+    gt = np.array(
+        [
+            [0.0, 1.0, 2.0, math.pi / 2.0],
+            [1.0, 0.0, 4.0, math.pi / 2.0 + 0.2],
+        ],
+        dtype=np.float64,
+    )
+    dx, dy, dyaw = compute_gt_body_delta(gt, 0.0, 1.0)
+    assert math.isclose(dx, 2.0, abs_tol=1e-9)
+    assert math.isclose(dy, 1.0, abs_tol=1e-9)
+    assert math.isclose(dyaw, 0.2, abs_tol=1e-9)
+
+    # Midpoint interpolation [0.25, 0.75] should yield half the world displacement
+    # rotated into the interpolated yaw at t=0.25 (pi/2 + 0.05).
+    dx_m, dy_m, dyaw_m = compute_gt_body_delta(gt, 0.25, 0.75)
+    yaw_mid0 = math.pi / 2.0 + 0.05
+    wx, wy = -0.5, 1.0
+    expected_dx = math.cos(yaw_mid0) * wx + math.sin(yaw_mid0) * wy
+    expected_dy = -math.sin(yaw_mid0) * wx + math.cos(yaw_mid0) * wy
+    assert math.isclose(dx_m, expected_dx, abs_tol=1e-9)
+    assert math.isclose(dy_m, expected_dy, abs_tol=1e-9)
+    assert math.isclose(dyaw_m, 0.1, abs_tol=1e-9)
+
+    # Angle wrap across the +/-pi boundary using unwrapped yaw in gt[:, 3]
+    gt_wrap = np.array(
+        [
+            [0.0, 0.0, 0.0, math.pi - 0.1],
+            [1.0, 0.0, 0.0, math.pi + 0.1],
+        ],
+        dtype=np.float64,
+    )
+    dx_w, dy_w, dyaw_w = compute_gt_body_delta(gt_wrap, 0.0, 1.0)
+    assert math.isclose(dx_w, 0.0, abs_tol=1e-9)
+    assert math.isclose(dy_w, 0.0, abs_tol=1e-9)
+    assert math.isclose(dyaw_w, 0.2, abs_tol=1e-9)
+
+
+def test_quat_to_yaw_and_find_bag_dirs(tmp_path):
+    for yaw in (0.0, math.pi / 4.0, math.pi / 2.0, -math.pi / 2.0, -3.0 * math.pi / 4.0):
+        q = SimpleNamespace(x=0.0, y=0.0, z=math.sin(yaw / 2.0), w=math.cos(yaw / 2.0))
+        assert math.isclose(quat_to_yaw(q), yaw, abs_tol=1e-12)
+
+    bag_b = tmp_path / "b_bag"
+    bag_a = tmp_path / "nested" / "a_bag"
+    empty_dir = tmp_path / "not_a_bag"
+    bag_b.mkdir(parents=True)
+    bag_a.mkdir(parents=True)
+    empty_dir.mkdir(parents=True)
+    (bag_b / "metadata.yaml").write_text("rosbag2_bagfile_information:\n")
+    (bag_a / "metadata.yaml").write_text("rosbag2_bagfile_information:\n")
+
+    found = find_bag_dirs(tmp_path)
+    assert found == sorted([bag_a, bag_b])
