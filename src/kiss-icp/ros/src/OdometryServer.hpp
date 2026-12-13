@@ -26,7 +26,9 @@
 #include "kiss_icp/pipeline/KissICP.hpp"
 
 // ROS 2
+#include <mine_msgs/msg/scan_match_info.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <optional>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <std_msgs/msg/header.hpp>
@@ -55,6 +57,12 @@ private:
     /// Stream the estimated pose to ROS
     void PublishOdometry(const Sophus::SE3d &kiss_pose, const std_msgs::msg::Header &header);
 
+    /// Publish scan-matching Hessian, incremental delta pose, and diagnostics
+    void PublishScanMatchInfo(const Sophus::SE3d &kiss_pose,
+                              const Sophus::SE3d &kiss_delta,
+                              const kiss_icp::RegistrationStats &stats,
+                              const std_msgs::msg::Header &header);
+
     /// Stream the debugging point clouds for visualization (if required)
     void PublishClouds(const std::vector<Eigen::Vector3d> &frame,
                        const std::vector<Eigen::Vector3d> &keypoints,
@@ -76,6 +84,7 @@ private:
 
     /// Data publishers.
     rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_publisher_;
+    rclcpp::Publisher<mine_msgs::msg::ScanMatchInfo>::SharedPtr scan_match_info_publisher_;
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr frame_publisher_;
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr kpoints_publisher_;
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_publisher_;
@@ -93,6 +102,9 @@ private:
     /// Covariance diagonal
     double position_covariance_;
     double orientation_covariance_;
+
+    /// Timestamp of the previous processed scan for dt calculation
+    std::optional<rclcpp::Time> prev_stamp_;
 };
 
 }  // namespace kiss_icp_ros

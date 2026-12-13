@@ -90,6 +90,8 @@ OdometryServer::OdometryServer(const rclcpp::NodeOptions &options)
     // Initialize publishers
     rclcpp::QoS qos((rclcpp::SystemDefaultsQoS().keep_last(1).durability_volatile()));
     odom_publisher_ = create_publisher<nav_msgs::msg::Odometry>("kiss/odometry", qos);
+    scan_match_info_publisher_ =
+        create_publisher<mine_msgs::msg::ScanMatchInfo>("kiss/scan_match_info", rclcpp::QoS(10));
     if (publish_debug_clouds_) {
         frame_publisher_ = create_publisher<sensor_msgs::msg::PointCloud2>("kiss/frame", qos);
         kpoints_publisher_ = create_publisher<sensor_msgs::msg::PointCloud2>("kiss/keypoints", qos);
@@ -170,9 +172,12 @@ void OdometryServer::RegisterFrame(const sensor_msgs::msg::PointCloud2::ConstSha
 
     // Extract the last KISS-ICP pose, ego-centric to the LiDAR
     const Sophus::SE3d kiss_pose = kiss_icp_->pose();
+    const Sophus::SE3d kiss_delta = kiss_icp_->delta();
+    const auto stats = kiss_icp_->last_registration_stats();
 
     // Spit the current estimated pose to ROS msgs handling the desired target frame
     PublishOdometry(kiss_pose, msg->header);
+    PublishScanMatchInfo(kiss_pose, kiss_delta, stats, msg->header);
     // Publishing these clouds is a bit costly, so do it only if we are debugging
     if (publish_debug_clouds_) {
         PublishClouds(frame, keypoints, msg->header);
@@ -223,6 +228,52 @@ void OdometryServer::PublishOdometry(const Sophus::SE3d &kiss_pose,
     odom_publisher_->publish(std::move(odom_msg));
 }
 
+void OdometryServer::PublishScanMatchInfo(const Sophus::SE3d &kiss_pose,
+                                          const Sophus::SE3d &kiss_delta,
+                                          const kiss_icp::RegistrationStats &stats,
+                                          const std_msgs::msg::Header &header) {
+    const auto cloud_frame_id = header.frame_id;
+    const auto egocentric_estimation = (base_frame_.empty() || base_frame_ == cloud_frame_id);
+    const auto moving_frame = egocentric_estimation ? cloud_frame_id : base_frame_;
+
+    Sophus::SE3d pose = kiss_pose;
+    Sophus::SE3d delta = kiss_delta;
+    Eigen::Matrix<double, 6, 6> hessian = stats.hessian;
+
+    if (!egocentric_estimation) {
+        const Sophus::SE3d cloud2base = LookupTransform(base_frame_, cloud_frame_id, tf2_buffer_);
+        const Sophus::SE3d base2cloud = cloud2base.inverse();
+        pose = cloud2base * kiss_pose * base2cloud;
+        delta = cloud2base * kiss_delta * base2cloud;
+        // dx_lidar = Ad(T_{l <- b}) * dx_base  =>  H_base = Ad(T_{l <- b})^T * H_lidar * Ad(T_{l <- b})
+        const Eigen::Matrix<double, 6, 6> Ad_b2c = base2cloud.Adj();
+        hessian = Ad_b2c.transpose() * stats.hessian * Ad_b2c;
+    }
+
+    const rclcpp::Time current_stamp(header.stamp);
+    double dt = 0.0;
+    if (prev_stamp_.has_value()) {
+        dt = (current_stamp - prev_stamp_.value()).seconds();
+    }
+    prev_stamp_ = current_stamp;
+
+    mine_msgs::msg::ScanMatchInfo info_msg;
+    info_msg.header.stamp = header.stamp;
+    info_msg.header.frame_id = moving_frame;
+    info_msg.pose = tf2::sophusToPose(pose);
+    info_msg.delta_pose = tf2::sophusToPose(delta);
+    info_msg.dt = dt;
+    // Flatten row-major into float64[36]
+    for (int r = 0; r < 6; ++r) {
+        for (int c = 0; c < 6; ++c) {
+            info_msg.hessian[static_cast<size_t>(r * 6 + c)] = hessian(r, c);
+        }
+    }
+    info_msg.num_correspondences = stats.num_correspondences;
+    info_msg.residual_rms = stats.residual_rms;
+    scan_match_info_publisher_->publish(std::move(info_msg));
+}
+
 void OdometryServer::PublishClouds(const std::vector<Eigen::Vector3d> &frame,
                                    const std::vector<Eigen::Vector3d> &keypoints,
                                    const std_msgs::msg::Header &header) {
@@ -241,6 +292,7 @@ void OdometryServer::ResetService(
 
     // Reset the KISS-ICP pipeline
     kiss_icp_->Reset();
+    prev_stamp_.reset();
 
     RCLCPP_INFO(this->get_logger(), "KISS-ICP reset completed successfully");
 }

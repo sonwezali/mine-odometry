@@ -48,6 +48,7 @@ find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(std_srvs REQUIRED)
+find_package(mine_msgs REQUIRED)
 
 # ROS 2 node
 add_library(odometry_component SHARED src/OdometryServer.cpp)
@@ -64,7 +65,8 @@ target_link_libraries(
           ${nav_msgs_TARGETS}
           ${sensor_msgs_TARGETS}
           ${std_msgs_TARGETS}
-          ${std_srvs_TARGETS})
+          ${std_srvs_TARGETS}
+          ${mine_msgs_TARGETS})
 
 rclcpp_components_register_node(odometry_component PLUGIN "kiss_icp_ros::OdometryServer" EXECUTABLE kiss_icp_node)
 
