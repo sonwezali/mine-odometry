@@ -18,6 +18,7 @@ __pycache__/
 bags/
 datasets/
 *.pt
+!ml/weights/minet.pt
 *.pth
 *.ckpt
 
