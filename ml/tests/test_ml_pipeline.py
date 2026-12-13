@@ -1,8 +1,16 @@
 """Unit tests for the ml/ learned degeneracy pipeline."""
 
 import numpy as np
+import pytest
+import torch
 
 from ml.features import FEATURE_DIM, FEATURE_NAMES, FeatureScaler, extract_features
+from ml.models import (
+    DegeneracyPredictor,
+    HandcraftedDegeneracyModel,
+    MiNet,
+    gaussian_nll_loss,
+)
 
 
 def _make_sample_hessian(scale_x: float = 100.0, scale_y: float = 1000.0) -> np.ndarray:
@@ -121,3 +129,109 @@ def test_extract_features_flat_36_element_hessian():
     f_flat = extract_features(H.ravel(), num_correspondences=1200, residual_rms=0.015, dt=0.1)
     assert f_flat.shape == (FEATURE_DIM,)
     assert np.allclose(f_flat, f_2d)
+
+
+@pytest.mark.parametrize("activation", ["silu", "relu"])
+def test_minet_forward_clamping_and_gaussian_nll_gradient(activation: str):
+    torch.manual_seed(0)
+    model = MiNet(in_dim=FEATURE_DIM, hidden_dim=32, dropout=0.1, activation=activation)
+    x = torch.randn(16, FEATURE_DIM)
+    log_var = model(x)
+    assert log_var.shape == (16, 3)
+    assert torch.all(torch.isfinite(log_var))
+    assert log_var.min().detach().item() >= model.log_var_min - 1e-6
+    assert log_var.max().detach().item() <= model.log_var_max + 1e-6
+
+    # Explicitly check clamping with extreme bias
+    with torch.no_grad():
+        model.net[-1].bias.fill_(1e6)
+    clamped_hi = model(x)
+    assert torch.allclose(clamped_hi, torch.full_like(clamped_hi, model.log_var_max))
+    with torch.no_grad():
+        model.net[-1].bias.fill_(-1e6)
+    clamped_lo = model(x)
+    assert torch.allclose(clamped_lo, torch.full_like(clamped_lo, model.log_var_min))
+
+    # Reset and verify gaussian_nll_loss finiteness and non-zero gradients
+    model_grad = MiNet(in_dim=FEATURE_DIM, hidden_dim=32, dropout=0.0, activation=activation)
+    out = model_grad(x)
+    err = torch.randn(16, 3) * 0.1
+    loss = gaussian_nll_loss(out, err)
+    assert torch.isfinite(loss)
+    loss.backward()
+    grad_norm = sum(
+        float(p.grad.abs().sum()) for p in model_grad.parameters() if p.grad is not None
+    )
+    assert grad_norm > 0.0
+
+
+def test_minet_rejects_unsupported_activation():
+    with pytest.raises(ValueError, match="Unsupported activation"):
+        MiNet(activation="tanh")
+    with pytest.raises(ValueError, match="log_var_min"):
+        MiNet(log_var_min=2.0, log_var_max=1.0)
+    with pytest.raises(ValueError, match="Shape mismatch"):
+        gaussian_nll_loss(torch.zeros(4, 3), torch.zeros(4, 2))
+
+
+def test_degeneracy_predictor_checkpoint_roundtrip(tmp_path):
+    torch.manual_seed(42)
+    rng = np.random.default_rng(42)
+    X = rng.normal(size=(32, FEATURE_DIM)).astype(np.float32)
+    scaler = FeatureScaler.fit(X)
+    model = MiNet(in_dim=FEATURE_DIM, hidden_dim=32, dropout=0.1, activation="silu")
+    predictor = DegeneracyPredictor(model=model, scaler=scaler)
+
+    H = _make_sample_hessian(scale_x=300.0, scale_y=2000.0)
+    var_before = predictor.predict_variance(H, num_correspondences=2500, residual_rms=0.015, dt=0.1)
+    assert var_before.shape == (3,)
+    assert var_before.dtype == np.float64
+    assert np.all(np.isfinite(var_before))
+    assert np.all(var_before > 0.0)
+
+    ckpt_path = tmp_path / "checkpoints" / "minet_test.pt"
+    DegeneracyPredictor.save_checkpoint(
+        ckpt_path,
+        model=model,
+        scaler=scaler,
+        metadata={"epoch": 5, "val_nll": -2.5},
+    )
+    restored = DegeneracyPredictor.from_checkpoint(ckpt_path)
+    var_after = restored.predict_variance(H, num_correspondences=2500, residual_rms=0.015, dt=0.1)
+    assert np.array_equal(var_before, var_after)
+
+
+def test_handcrafted_degeneracy_model_behavior():
+    nominal = (1e-4, 2e-4, 3e-4)
+    model = HandcraftedDegeneracyModel(
+        min_eig_threshold=1000.0,
+        nominal_var_xy_yaw=nominal,
+        degenerate_var_x=2.5,
+    )
+
+    # Well-conditioned Hessian (min_eig == 1500 >= 1000) -> nominal variances
+    H_good = np.diag([2000.0, 2000.0, 2000.0, 1500.0, 1800.0, 2100.0])
+    var_good = model.predict_variance(H_good, num_correspondences=1500, residual_rms=0.01, dt=0.1)
+    assert np.allclose(var_good, nominal)
+
+    # Degenerate Hessian (min_eig == 200 < 1000) -> only var[0] inflated
+    H_deg = np.diag([2000.0, 2000.0, 2000.0, 200.0, 1800.0, 2100.0])
+    var_deg = model.predict_variance(H_deg, num_correspondences=1500, residual_rms=0.01, dt=0.1)
+    assert var_deg[0] == 2.5
+    assert var_deg[1] == nominal[1]
+    assert var_deg[2] == nominal[2]
+
+    # Zero correspondences -> only var[0] inflated even if H is well-conditioned
+    var_zero = model.predict_variance(H_good, num_correspondences=0, residual_rms=0.01, dt=0.1)
+    assert var_zero[0] == 2.5
+    assert var_zero[1] == nominal[1]
+    assert var_zero[2] == nominal[2]
+
+    # NaN in Hessian -> sanitized to 0, min_eig drops below threshold -> var[0] inflated
+    H_nan = H_good.copy()
+    H_nan[3, 3] = np.nan
+    var_nan = model.predict_variance(H_nan, num_correspondences=1500, residual_rms=0.01, dt=0.1)
+    assert np.all(np.isfinite(var_nan))
+    assert var_nan[0] == 2.5
+    assert var_nan[1] == nominal[1]
+    assert var_nan[2] == nominal[2]
