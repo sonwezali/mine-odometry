@@ -15,6 +15,7 @@ from ml.models import (
     MiNet,
     gaussian_nll_loss,
 )
+from ml.train import constant_baseline_nll, split_by_bag, train_model
 
 
 def _make_sample_hessian(scale_x: float = 100.0, scale_y: float = 1000.0) -> np.ndarray:
@@ -307,3 +308,128 @@ def test_quat_to_yaw_and_find_bag_dirs(tmp_path):
 
     found = find_bag_dirs(tmp_path)
     assert found == sorted([bag_a, bag_b])
+
+
+def test_split_by_bag_has_no_overlap():
+    bag_names = ["bag_a", "bag_b", "bag_c"]
+    bag_ids = np.array([0, 0, 1, 1, 1, 2, 2], dtype=np.int32)
+
+    # Default holds out the last bag ("bag_c", id 2)
+    train_idx, val_idx = split_by_bag(bag_ids, bag_names)
+    assert len(train_idx) == 5
+    assert len(val_idx) == 2
+    assert set(train_idx.tolist()).isdisjoint(set(val_idx.tolist()))
+    assert sorted(train_idx.tolist() + val_idx.tolist()) == list(range(len(bag_ids)))
+    assert np.all(bag_ids[val_idx] == 2)
+    assert np.all(bag_ids[train_idx] != 2)
+
+    # Explicit validation bag selection
+    train_idx_b, val_idx_b = split_by_bag(bag_ids, bag_names, val_bags=["bag_b"])
+    assert set(train_idx_b.tolist()).isdisjoint(set(val_idx_b.tolist()))
+    assert np.all(bag_ids[val_idx_b] == 1)
+    assert np.all(bag_ids[train_idx_b] != 1)
+
+    # Unknown bag name raises ValueError
+    with pytest.raises(ValueError, match="Unknown validation bag"):
+        split_by_bag(bag_ids, bag_names, val_bags=["bag_missing"])
+
+    # Holding out all bags leaves train split empty -> ValueError
+    with pytest.raises(ValueError, match="empty partition"):
+        split_by_bag(bag_ids, bag_names, val_bags=bag_names)
+
+
+@pytest.mark.parametrize("activation", ["silu", "relu"])
+def test_train_model_improves_over_constant_baseline_on_synthetic_data(
+    tmp_path, activation: str
+):
+    rng = np.random.default_rng(123)
+    scans_per_bag = 400
+    bag_names = ["train_bag_0", "train_bag_1", "val_bag_2"]
+    n_total = scans_per_bag * len(bag_names)
+
+    X = rng.normal(0.0, 1.0, size=(n_total, FEATURE_DIM)).astype(np.float32)
+    # Forward error variance strongly depends on X[:, 0] (heteroscedastic signal)
+    sigma_x = (0.005 + 0.5 / (1.0 + np.exp(-2.5 * X[:, 0]))).astype(np.float32)
+    sigma_y = np.full(n_total, 0.02, dtype=np.float32)
+    sigma_yaw = np.full(n_total, 0.01, dtype=np.float32)
+
+    E = np.stack(
+        [
+            rng.normal(0.0, sigma_x),
+            rng.normal(0.0, sigma_y),
+            rng.normal(0.0, sigma_yaw),
+        ],
+        axis=1,
+    ).astype(np.float32)
+    bag_ids = np.repeat(np.arange(len(bag_names), dtype=np.int32), scans_per_bag)
+
+    ckpt_path = tmp_path / f"minet_{activation}.pt"
+    metrics = train_model(
+        X=X,
+        E=E,
+        bag_ids=bag_ids,
+        bag_names=bag_names,
+        out_path=ckpt_path,
+        activation=activation,
+        hidden_dim=32,
+        dropout=0.05,
+        epochs=60,
+        batch_size=64,
+        lr=3e-3,
+        seed=42,
+    )
+
+    assert ckpt_path.is_file()
+    predictor = DegeneracyPredictor.from_checkpoint(ckpt_path)
+    pred_var = predictor.predict_variance(
+        _make_sample_hessian(scale_x=250.0, scale_y=1500.0),
+        num_correspondences=2000,
+        residual_rms=0.015,
+        dt=0.1,
+    )
+    assert pred_var.shape == (3,)
+    assert np.all(np.isfinite(pred_var))
+    assert np.all(pred_var > 0.0)
+
+    assert metrics["train_scans"] == 2 * scans_per_bag
+    assert metrics["val_scans"] == scans_per_bag
+    assert metrics["val_nll"] < metrics["const_baseline_nll"]
+    assert metrics["spearman_sigma_x"] > 0.4
+    assert 0.0 < metrics["coverage_1sigma"] <= 1.0
+    assert metrics["coverage_2sigma"] >= metrics["coverage_1sigma"]
+    train_mask = bag_ids != 2
+    val_mask = bag_ids == 2
+    assert math.isclose(
+        metrics["const_baseline_nll"],
+        constant_baseline_nll(E[train_mask], E[val_mask]),
+    )
+
+
+def test_train_model_constant_error_returns_zero_spearman_without_warnings(tmp_path):
+    import warnings
+
+    rng = np.random.default_rng(7)
+    bag_names = ["bag_0", "bag_1"]
+    n_per_bag = 32
+    X = rng.normal(size=(n_per_bag * 2, FEATURE_DIM)).astype(np.float32)
+    E = np.zeros((n_per_bag * 2, 3), dtype=np.float32)
+    bag_ids = np.repeat(np.array([0, 1], dtype=np.int32), n_per_bag)
+
+    ckpt_path = tmp_path / "minet_const_err.pt"
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        metrics = train_model(
+            X=X,
+            E=E,
+            bag_ids=bag_ids,
+            bag_names=bag_names,
+            out_path=ckpt_path,
+            hidden_dim=16,
+            epochs=5,
+            batch_size=16,
+            seed=0,
+        )
+
+    assert len(caught) == 0
+    assert math.isfinite(metrics["spearman_sigma_x"])
+    assert metrics["spearman_sigma_x"] == 0.0
