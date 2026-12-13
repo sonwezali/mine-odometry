@@ -95,7 +95,7 @@ The routes and bags we recorded so far are examples for testing the tools. The t
 | `map_from_bag.py <bag> <png>` | top-down map from lidar + ground truth |
 | `degeneracy_along_route.py <bag> <png> [max_range]` | KISS-ICP forward/lateral error along a route |
 
-KISS-ICP for these scripts: `pip install --break-system-packages kiss-icp rosbags`, then `export PATH=$HOME/.local/bin:$PATH`.
+`rosbags`, `kiss-icp` (`kiss_icp_pipeline`), and `python3-tk` (for `teleop_key.py`) are pre-installed in the Dev Container (run **Dev Containers: Rebuild and Reopen in Container** if your container was built before this update).
 
 ## Known quirks
 - WSL2: the Gazebo GUI lowers the real time factor; record with `headless:=true` when you do not need to watch.

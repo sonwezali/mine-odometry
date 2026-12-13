@@ -50,6 +50,15 @@ RUN pip3 install --no-cache-dir --break-system-packages \
     torch \
     evo
 
+# Additional analysis & teleop dependencies (separate layer after PyTorch to preserve build cache)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-tk \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --no-cache-dir --break-system-packages \
+    "numpy<2" \
+    rosbags \
+    kiss-icp
+
 # Configure the built-in non-root 'ubuntu' user (UID 1000) with passwordless sudo
 RUN usermod -aG sudo ubuntu \
     && echo "ubuntu ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/ubuntu \
