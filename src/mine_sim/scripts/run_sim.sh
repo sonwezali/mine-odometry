@@ -29,4 +29,14 @@ sed -i '/velodyne_lidar name=/ { s/update_rate="20"/update_rate="10"/; s/max_ran
 GT='<gazebo><plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher"><odom_frame>world</odom_frame><robot_base_frame>base_link</robot_base_frame><odom_topic>/ground_truth/odom</odom_topic><odom_publish_frequency>50</odom_publish_frequency><dimensions>3</dimensions></plugin></gazebo>'
 sed -i "s|</robot>|${GT}\n</robot>|" "$SETUP/robot.urdf.xacro"
 grep -o 'velodyne_lidar name="[^"]*"\|update_rate="[0-9]*"\|max_range="[0-9.]*"' "$SETUP/robot.urdf.xacro"
+# Prefetch Gazebo Fuel models for the selected world before launching so spawner does not time out
+if [ "${SKIP_PREFETCH:-0}" != "1" ]; then
+  WORLD="subt_tunnel"
+  for arg in "$@"; do
+    case "$arg" in world:=*) WORLD="${arg#world:=}" ;; esac
+  done
+  if [ -f "$PKG/worlds/${WORLD}.sdf" ]; then
+    python3 "$PKG/scripts/prefetch_models.py" "$PKG/worlds/${WORLD}.sdf"
+  fi
+fi
 exec ros2 launch "$PKG/launch/subt_sim.launch.py" generate:=false "$@"
