@@ -14,9 +14,11 @@ __pycache__/
 *.mcap
 *.db3
 *.bag
+*.npz
 bags/
 datasets/
 *.pt
+!ml/weights/minet.pt
 *.pth
 *.ckpt
 
