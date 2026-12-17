@@ -45,6 +45,17 @@ def wrap_angle(angle: float) -> float:
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
+def accel_to_sin_tilt(ax: float, ay: float, az: float) -> float:
+    """Return sin(tilt) in [0, 1] from body-frame specific force vector."""
+    if not (math.isfinite(ax) and math.isfinite(ay) and math.isfinite(az)):
+        return 0.0
+    norm = math.sqrt(ax * ax + ay * ay + az * az)
+    if norm <= 1.0:
+        return 0.0
+    cos_t = max(-1.0, min(1.0, az / norm))
+    return math.sqrt(max(0.0, 1.0 - cos_t * cos_t))
+
+
 def quat_to_yaw(x: float, y: float, z: float, w: float) -> float:
     """Extract planar yaw from quaternion (x, y, z, w)."""
     return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
@@ -66,6 +77,9 @@ class EkfSnapshot:
     last_v: float
     last_omega: float
     last_slip: bool
+    last_sin_tilt: float = 0.0
+    roll: float = 0.0
+    pitch: float = 0.0
 
 
 @dataclass
@@ -91,18 +105,27 @@ class EkfConfig:
     learned_nom_var_x: float = 1.0e-5
     learned_corr_alpha: float = 25.0
     calib_sw_max_var_x: float = 4.0e-5
+    calib_sw_max_omega: float = 0.08  # rad/s max |yaw_rate| for straight-line s_w updates
+    calib_sw_min_v: float = 0.15      # m/s min |speed| for reliable s_w observability
 
     # Process noise (continuous random-walk spectral stds)
     sigma_v_rw: float = 0.006      # m / sqrt(s) (clean wheel encoders)
-    sigma_vy_rw: float = 0.005     # m / sqrt(s)
+    sigma_vy_rw: float = 0.04      # m / sqrt(s) (allows banked-slope lateral slide to track LiDAR)
     sigma_omega_rw: float = 0.004  # rad / sqrt(s) (matching 0.002 rad/s gyro)
-    slip_noise_mult: float = 20.0  # inflates v/vy stds to ~0.12 m/sqrt(s) during slip
+    slip_noise_mult: float = 20.0  # inflates v std to ~0.12 m/sqrt(s) during slip
+    slope_tilt_sin_thresh: float = 0.052  # ~3.0 deg; ignore small floor vibration
+    sigma_v_tilt_gain: float = 4.0        # m/sqrt(s) per unit (sin_tilt - thresh) for 4-wheel wheelspin
+    slope_lidar_var_x_cap: float = 0.005   # m^2 max forward LiDAR var on steep ramps
+
+    # Online parameter random-walk spectral stds (when online_calibration=True)
+    attitude_tau: float = 0.5      # s complementary filter time constant for 3D roll/pitch
 
     # Online parameter random-walk spectral stds (when online_calibration=True)
     sigma_sw_rw: float = 2e-4      # 1 / sqrt(s) while moving
     sigma_beff_rw: float = 0.03    # m / sqrt(s) while turning
     sigma_beff_idle_rw: float = 5e-4
-    sigma_bg_rw: float = 2e-5      # rad/s / sqrt(s)
+    sigma_bg_rw: float = 2e-4      # rad/s / sqrt(s) while moving (refines ZUPT bias via LiDAR)
+    sigma_bg_idle_rw: float = 2e-5 # rad/s / sqrt(s) while stationary (even ZUPT averaging)
 
     # Initial parameter uncertainties (1-sigma)
     init_std_sw: float = 0.06
@@ -151,14 +174,20 @@ class EkfConfig:
         return cls(**base)
 
 
-def compute_F(x: np.ndarray, dt: float, v_raw: float, omega_meas: float) -> np.ndarray:
+def compute_F(
+    x: np.ndarray,
+    dt: float,
+    v_raw: float,
+    omega_meas: float,
+    bg_scale: float = 1.0,
+) -> np.ndarray:
     """Analytical 9x9 state-transition Jacobian df/dx for midpoint planar kinematics."""
     psi = float(x[IDX_PSI])
     s_w = float(x[IDX_SW])
     b_g = float(x[IDX_BG])
 
     v = s_w * v_raw
-    omega_g = omega_meas - b_g
+    omega_g = omega_meas - bg_scale * b_g
     psi_mid = psi + 0.5 * omega_g * dt
     c_m = math.cos(psi_mid)
     s_m = math.sin(psi_mid)
@@ -166,17 +195,23 @@ def compute_F(x: np.ndarray, dt: float, v_raw: float, omega_meas: float) -> np.n
     F = np.eye(9, dtype=np.float64)
     F[IDX_X, IDX_PSI] = -v * dt * s_m
     F[IDX_X, IDX_SW] = v_raw * dt * c_m
-    F[IDX_X, IDX_BG] = 0.5 * v * (dt ** 2) * s_m
+    F[IDX_X, IDX_BG] = 0.5 * v * (dt ** 2) * s_m * bg_scale
 
     F[IDX_Y, IDX_PSI] = v * dt * c_m
     F[IDX_Y, IDX_SW] = v_raw * dt * s_m
-    F[IDX_Y, IDX_BG] = -0.5 * v * (dt ** 2) * c_m
+    F[IDX_Y, IDX_BG] = -0.5 * v * (dt ** 2) * c_m * bg_scale
 
-    F[IDX_PSI, IDX_BG] = -dt
+    F[IDX_PSI, IDX_BG] = -bg_scale * dt
     return F
 
 
-def predict_state(x: np.ndarray, dt: float, v_raw: float, omega_meas: float) -> np.ndarray:
+def predict_state(
+    x: np.ndarray,
+    dt: float,
+    v_raw: float,
+    omega_meas: float,
+    bg_scale: float = 1.0,
+) -> np.ndarray:
     """Nonlinear 9-state midpoint propagation (cloned pose stays constant)."""
     x_next = x.copy()
     psi = float(x[IDX_PSI])
@@ -184,7 +219,7 @@ def predict_state(x: np.ndarray, dt: float, v_raw: float, omega_meas: float) -> 
     b_g = float(x[IDX_BG])
 
     v = s_w * v_raw
-    omega_g = omega_meas - b_g
+    omega_g = omega_meas - bg_scale * b_g
     psi_mid = psi + 0.5 * omega_g * dt
 
     x_next[IDX_X] = x[IDX_X] + v * dt * math.cos(psi_mid)
@@ -347,6 +382,9 @@ class MineEkf:
         self.last_v = 0.0
         self.last_omega = 0.0
         self.last_slip = False
+        self.last_sin_tilt = 0.0
+        self.roll = 0.0
+        self.pitch = 0.0
 
     def snapshot(self) -> EkfSnapshot:
         """Capture full EKF state for rollback/replay."""
@@ -357,6 +395,9 @@ class MineEkf:
             last_v=self.last_v,
             last_omega=self.last_omega,
             last_slip=self.last_slip,
+            last_sin_tilt=self.last_sin_tilt,
+            roll=self.roll,
+            pitch=self.pitch,
         )
 
     def restore(self, snap: EkfSnapshot) -> None:
@@ -367,6 +408,9 @@ class MineEkf:
         self.last_v = snap.last_v
         self.last_omega = snap.last_omega
         self.last_slip = snap.last_slip
+        self.last_sin_tilt = snap.last_sin_tilt
+        self.roll = snap.roll
+        self.pitch = snap.pitch
 
     def _clamp_params(self) -> None:
         if not self.cfg.online_calibration:
@@ -445,6 +489,55 @@ class MineEkf:
             return float(np.max(np.abs(wheel_speeds))) < self.cfg.zupt_wheel_thresh
         return abs(v_raw) < 0.01 and abs(dv_raw) < 0.01
 
+    def update_attitude_and_project_yaw(
+        self,
+        dt: float,
+        wx: float,
+        wy: float,
+        wz: float,
+        ax: float,
+        ay: float,
+        az: float,
+        v_raw: float = 0.0,
+    ) -> tuple[float, float, float]:
+        """Track 3D roll/pitch via complementary filter and project body gyro onto world yaw."""
+        vals = (dt, wx, wy, wz, ax, ay, az, v_raw)
+        if dt <= 0.0 or not all(math.isfinite(v) for v in vals):
+            return (wz if math.isfinite(wz) else 0.0, 1.0, self.last_sin_tilt)
+
+        wz_c = wz - float(self.x[IDX_BG])
+        v_est = float(self.x[IDX_SW]) * v_raw
+
+        cp = max(0.5, math.cos(self.pitch))
+        tp = math.sin(self.pitch) / cp
+        s_r = math.sin(self.roll)
+        c_r = math.cos(self.roll)
+        phi_pred = self.roll + (wx + (wy * s_r + wz_c * c_r) * tp) * dt
+        theta_pred = self.pitch + (wy * c_r - wz_c * s_r) * dt
+
+        # Remove centripetal lateral acceleration before computing gravity direction
+        ay_g = ay - v_est * wz_c
+        norm_g = math.sqrt(ax * ax + ay_g * ay_g + az * az)
+        if abs(norm_g - 9.81) < 1.5 and az > 1.0:
+            roll_acc = math.atan2(ay_g, az)
+            pitch_acc = math.atan2(-ax, math.sqrt(ay_g * ay_g + az * az))
+            alpha = dt / (self.cfg.attitude_tau + dt)
+            self.roll = phi_pred + alpha * (roll_acc - phi_pred)
+            self.pitch = theta_pred + alpha * (pitch_acc - theta_pred)
+        else:
+            self.roll = phi_pred
+            self.pitch = theta_pred
+
+        self.roll = max(-0.6, min(0.6, self.roll))
+        self.pitch = max(-0.6, min(0.6, self.pitch))
+
+        cp_out = max(0.5, math.cos(self.pitch))
+        omega_eff = (math.sin(self.roll) * wy + math.cos(self.roll) * wz) / cp_out
+        bg_scale = math.cos(self.roll) / cp_out
+        cos_tilt = math.cos(self.roll) * math.cos(self.pitch)
+        sin_tilt = math.sqrt(max(0.0, 1.0 - cos_tilt * cos_tilt))
+        return (omega_eff, bg_scale, sin_tilt)
+
     def predict(
         self,
         dt: float,
@@ -452,8 +545,10 @@ class MineEkf:
         dv_raw: float,
         omega_meas: float,
         wheel_speeds: np.ndarray | list[float] | tuple[float, ...] | None = None,
+        sin_tilt: float = 0.0,
+        bg_scale: float = 1.0,
     ) -> dict[str, float | bool]:
-        """Propagate state and covariance using wheel kinematics and gyro z."""
+        """Propagate state and covariance using wheel kinematics and projected gyro yaw rate."""
         if dt <= 0.0 or not math.isfinite(dt):
             return {"slip": False, "v": self.last_v, "omega_g": self.last_omega, "stationary": False}
 
@@ -462,7 +557,7 @@ class MineEkf:
         b_g = float(self.x[IDX_BG])
 
         v = s_w * v_raw
-        omega_g = omega_meas - b_g
+        omega_g = omega_meas - bg_scale * b_g
         omega_w = s_w * dv_raw / b_eff
         slip_res = abs(omega_w - omega_g)
         slip = slip_res > self.cfg.slip_yaw_rate_thresh
@@ -472,8 +567,8 @@ class MineEkf:
         c_m = math.cos(psi_mid)
         s_m = math.sin(psi_mid)
 
-        F = compute_F(self.x, dt, v_raw, omega_meas)
-        self.x = predict_state(self.x, dt, v_raw, omega_meas)
+        F = compute_F(self.x, dt, v_raw, omega_meas, bg_scale=bg_scale)
+        self.x = predict_state(self.x, dt, v_raw, omega_meas, bg_scale=bg_scale)
 
         # Input noise Jacobian (body step perturbations [d_fwd, d_lat, d_yaw])
         G = np.zeros((9, 3), dtype=np.float64)
@@ -485,9 +580,17 @@ class MineEkf:
         G[IDX_Y, 2] = 0.5 * v * dt * c_m
         G[IDX_PSI, 2] = 1.0
 
+        tilt_s = float(max(0.0, min(1.0, sin_tilt))) if math.isfinite(sin_tilt) else 0.0
         mult = self.cfg.slip_noise_mult if slip else 1.0
-        var_fwd = ((self.cfg.sigma_v_rw * mult) ** 2) * dt
-        var_lat = ((self.cfg.sigma_vy_rw * mult) ** 2) * dt
+        lat_mult = min(mult, 4.0)
+        sigma_v_eff = self.cfg.sigma_v_rw * mult
+        if not stationary and tilt_s > self.cfg.slope_tilt_sin_thresh:
+            sigma_v_eff = math.hypot(
+                sigma_v_eff,
+                self.cfg.sigma_v_tilt_gain * (tilt_s - self.cfg.slope_tilt_sin_thresh),
+            )
+        var_fwd = (sigma_v_eff ** 2) * dt
+        var_lat = ((self.cfg.sigma_vy_rw * lat_mult) ** 2) * dt
         var_yaw = (self.cfg.sigma_omega_rw ** 2) * dt
         if stationary:
             var_fwd *= 0.05
@@ -504,7 +607,8 @@ class MineEkf:
                 self.cfg.sigma_beff_idle_rw if not stationary else 0.0
             )
             Q[IDX_BEFF, IDX_BEFF] = (q_b_std ** 2) * dt
-            Q[IDX_BG, IDX_BG] = (self.cfg.sigma_bg_rw ** 2) * dt
+            q_bg_std = self.cfg.sigma_bg_idle_rw if stationary else self.cfg.sigma_bg_rw
+            Q[IDX_BG, IDX_BG] = (q_bg_std ** 2) * dt
 
         self.P = F @ self.P @ F.T + Q
         if not self.cfg.online_calibration:
@@ -515,6 +619,7 @@ class MineEkf:
         self.last_v = v
         self.last_omega = omega_g
         self.last_slip = slip
+        self.last_sin_tilt = tilt_s
         return {"slip": slip, "slip_res": slip_res, "v": v, "omega_g": omega_g, "stationary": stationary}
 
     def update_zupt(self, omega_meas: float) -> float | None:
@@ -576,6 +681,9 @@ class MineEkf:
         r_arr = np.asarray(r_diag, dtype=np.float64).reshape(3)
         r_min = np.asarray(self.cfg.min_lidar_var, dtype=np.float64)
         r_arr = np.maximum(np.nan_to_num(r_arr, nan=100.0, posinf=100.0, neginf=100.0), r_min)
+        on_steep_slope = self.last_sin_tilt > self.cfg.slope_tilt_sin_thresh
+        if on_steep_slope:
+            r_arr[0] = min(r_arr[0], self.cfg.slope_lidar_var_x_cap)
         R = np.diag(r_arr)
 
         H = compute_H_rel(self.x)
@@ -593,7 +701,13 @@ class MineEkf:
             self.clone_pose()
             return {"accepted": False, "first_scan": False, "nis": nis}
 
-        freeze_sw = bool(r_arr[0] > self.cfg.calib_sw_max_var_x or self.last_slip)
+        freeze_sw = bool(
+            r_arr[0] > self.cfg.calib_sw_max_var_x
+            or self.last_slip
+            or on_steep_slope
+            or abs(self.last_omega) > self.cfg.calib_sw_max_omega
+            or abs(self.last_v) < self.cfg.calib_sw_min_v
+        )
         self._joseph_update(z_err, H, R, freeze_sw=freeze_sw)
         self.clone_pose()
         return {"accepted": True, "first_scan": False, "nis": nis}
