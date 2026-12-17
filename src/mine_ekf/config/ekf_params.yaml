@@ -1,0 +1,16 @@
+mine_ekf_node:
+  ros__parameters:
+    use_sim_time: true
+    mode: "learned"
+    weights_path: "/workspace/ml/weights/minet.pt"
+    wheel_radius_nom: 0.171704
+    track_width_nom: 1.040625
+    joint_states_topic: "/a200_0000/platform/joint_states"
+    imu_topic: "/a200_0000/sensors/imu_0/data_corrupted"
+    scan_match_topic: "/kiss/scan_match_info"
+    odom_out_topic: "/a200_0000/platform/odom/filtered"
+    tf_topic: "/a200_0000/tf"
+    calib_topic: "/mine_ekf/calibration"
+    odom_frame: "odom"
+    base_frame: "base_link"
+    publish_tf: true
