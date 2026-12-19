@@ -64,7 +64,12 @@ class _ImuStep:
     dt: float
     v_raw: float
     dv_raw: float
-    omega_meas: float
+    wx: float
+    wy: float
+    wz: float
+    ax: float
+    ay: float
+    az: float
     wheel_speeds: np.ndarray | None
     has_wheels: bool
 
@@ -165,15 +170,31 @@ class MineEkfNode(Node):
         dt: float,
         v_raw: float,
         dv_raw: float,
-        omega_meas: float,
+        wx: float,
+        wy: float,
+        wz: float,
+        ax: float,
+        ay: float,
+        az: float,
         wheel_speeds: np.ndarray | None,
         has_wheels: bool,
     ) -> None:
-        info = self.ekf.predict(dt, v_raw, dv_raw, omega_meas, wheel_speeds)
+        omega_eff, bg_scale, sin_tilt = self.ekf.update_attitude_and_project_yaw(
+            dt, wx, wy, wz, ax, ay, az, v_raw
+        )
+        info = self.ekf.predict(
+            dt,
+            v_raw,
+            dv_raw,
+            omega_eff,
+            wheel_speeds,
+            sin_tilt=sin_tilt,
+            bg_scale=bg_scale,
+        )
         if info["stationary"]:
-            self.ekf.update_zupt(omega_meas)
+            self.ekf.update_zupt(wz)
         elif has_wheels:
-            self.ekf.update_track_width(dv_raw, omega_meas)
+            self.ekf.update_track_width(dv_raw, wz)
 
     def _imu_cb(self, msg: Imu) -> None:
         t = _stamp_to_sec(msg.header.stamp)
@@ -192,8 +213,13 @@ class MineEkfNode(Node):
             self.imu_history.clear()
             return
 
-        omega_meas = float(msg.angular_velocity.z)
-        if not math.isfinite(omega_meas):
+        wx = float(msg.angular_velocity.x)
+        wy = float(msg.angular_velocity.y)
+        wz = float(msg.angular_velocity.z)
+        ax = float(msg.linear_acceleration.x)
+        ay = float(msg.linear_acceleration.y)
+        az = float(msg.linear_acceleration.z)
+        if not math.isfinite(wz):
             return
 
         v_raw = self.v_raw if self.has_wheels else 0.0
@@ -201,7 +227,7 @@ class MineEkfNode(Node):
         wheels = self.wheel_speeds.copy() if (self.has_wheels and self.wheel_speeds is not None) else None
 
         pre_snap = self.ekf.snapshot()
-        self._step_imu(dt, v_raw, dv_raw, omega_meas, wheels, self.has_wheels)
+        self._step_imu(dt, v_raw, dv_raw, wx, wy, wz, ax, ay, az, wheels, self.has_wheels)
         self.imu_history.append(
             _ImuStep(
                 t=t,
@@ -209,7 +235,12 @@ class MineEkfNode(Node):
                 dt=dt,
                 v_raw=v_raw,
                 dv_raw=dv_raw,
-                omega_meas=omega_meas,
+                wx=wx,
+                wy=wy,
+                wz=wz,
+                ax=ax,
+                ay=ay,
+                az=az,
                 wheel_speeds=wheels,
                 has_wheels=self.has_wheels,
             )
@@ -258,7 +289,12 @@ class MineEkfNode(Node):
                         step.dt,
                         step.v_raw,
                         step.dv_raw,
-                        step.omega_meas,
+                        step.wx,
+                        step.wy,
+                        step.wz,
+                        step.ax,
+                        step.ay,
+                        step.az,
                         step.wheel_speeds,
                         step.has_wheels,
                     )

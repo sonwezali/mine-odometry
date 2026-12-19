@@ -297,3 +297,97 @@ def test_blind_tunnel_exit_no_retroactive_pose_jump():
     ekf.update_lidar(0.045, 0.0, 0.0, (1e-5, 1e-5, 1e-5))
     assert abs(float(ekf.x[IDX_X]) - x_before) <= 0.005 + 1e-6
     assert float(np.min(np.linalg.eigvalsh(ekf.P))) >= -1e-12
+def test_banked_slope_lateral_slide_accepted_by_nis_and_tracked():
+    ekf = MineEkf(EkfConfig(online_calibration=True, degeneracy_mode="fixed"))
+    ekf.update_lidar(0.0, 0.0, 0.0, (1e-5, 1e-5, 1e-5))  # initialize clone
+
+    # Simulate climbing a banked slope with 10 mm per 0.1 s lateral slide
+    # while forward direction is tunnel-degenerate (var_x=0.2) and walls constrain y (var_y=4e-6)
+    y_true = 0.0
+    for _ in range(30):
+        for _ in range(10):
+            ekf.predict(0.01, 0.4, 0.0, 0.0)
+        y_true -= 0.010
+        res = ekf.update_lidar(0.04, -0.010, 0.0, (0.2, 4.0e-6, 1e-5))
+        assert res["accepted"] is True
+
+    assert abs(ekf.pose[1] - y_true) < 0.04
+
+
+def test_turning_freezes_wheel_scale_calibration():
+    ekf = MineEkf(EkfConfig(online_calibration=True, degeneracy_mode="fixed"))
+    ekf.update_lidar(0.0, 0.0, 0.0, (1e-5, 1e-5, 1e-5))
+    sw_init = ekf.calib_params[0]
+
+    # Sharp skid-steer turn with scrub loss (10% lower forward travel than v_raw) and tight var_x
+    for _ in range(25):
+        for _ in range(10):
+            ekf.predict(0.01, 0.4, 0.4 * 1.04, 0.40)
+        ekf.update_lidar(0.036, 0.0, 0.04, (1e-5, 1e-5, 1e-5))
+
+    assert ekf.calib_params[0] == pytest.approx(sw_init, abs=1e-9)
+def test_uphill_symmetric_wheelspin_bounded_by_tilt_model():
+    ekf = MineEkf(EkfConfig(online_calibration=True, degeneracy_mode="fixed"))
+    ekf.update_lidar(0.0, 0.0, 0.0, (1e-5, 1e-5, 1e-5))
+    sw_init = ekf.calib_params[0]
+
+    sin_9deg = math.sin(math.radians(9.0))
+    x_true = 0.0
+    for _ in range(30):
+        for _ in range(10):
+            ekf.predict(0.01, 0.5, 0.0, 0.0, sin_tilt=sin_9deg)
+        x_true += 0.005  # symmetric 4-wheel wheelspin: wheels say 5 cm, chassis climbs 5 mm
+        res = ekf.update_lidar(0.005, 0.0, 0.0, (1.0, 1e-5, 1e-5))
+        assert res["accepted"] is True
+
+    assert abs(ekf.pose[0] - x_true) < 0.35
+    assert ekf.calib_params[0] == pytest.approx(sw_init, abs=1e-9)
+def test_bg_scale_jacobian_matches_finite_differences():
+    x = np.array([2.5, -1.3, 0.42, 0.96, 1.18, 0.005, 1.8, -1.1, 0.35], dtype=np.float64)
+    dt = 0.05
+    v_raw = 0.65
+    omega_meas = 0.25
+    bg_scale = 1.08
+
+    F_ana = compute_F(x, dt, v_raw, omega_meas, bg_scale=bg_scale)
+    F_num = _numerical_jacobian(
+        lambda z: predict_state(z, dt, v_raw, omega_meas, bg_scale=bg_scale), x
+    )
+    np.testing.assert_allclose(F_ana, F_num, atol=1e-5, rtol=1e-5)
+
+
+def test_3d_attitude_projection_eliminates_banked_pitch_yaw_drift():
+    ekf = MineEkf(EkfConfig.from_mode("calib"))
+    true_bg = 0.005
+    ekf.x[5] = true_bg
+
+    theta = math.radians(10.0)
+    phi = math.radians(8.0)
+    psi_dot_true = 0.30
+    g = 9.81
+
+    wx = -psi_dot_true * math.sin(theta)
+    wy = psi_dot_true * math.sin(phi) * math.cos(theta)
+    wz = psi_dot_true * math.cos(phi) * math.cos(theta) + true_bg
+    ax = -g * math.sin(theta)
+    ay = g * math.sin(phi) * math.cos(theta)
+    az = g * math.cos(phi) * math.cos(theta)
+
+    last_sin_tilt = 0.0
+    for step in range(200):
+        omega_eff, bg_scale, sin_tilt = ekf.update_attitude_and_project_yaw(
+            0.01, wx, wy, wz, ax, ay, az, v_raw=0.0
+        )
+        ekf.predict(0.01, 0.0, 0.0, omega_eff, sin_tilt=sin_tilt, bg_scale=bg_scale)
+        last_sin_tilt = sin_tilt
+        if step == 100:
+            snap = ekf.snapshot()
+            ekf.update_attitude_and_project_yaw(0.01, 0.5, -0.5, wz, 0.0, 0.0, g, v_raw=0.0)
+            ekf.restore(snap)
+            assert ekf.roll == pytest.approx(snap.roll)
+            assert ekf.pitch == pytest.approx(snap.pitch)
+
+    yaw_err_deg = abs(math.degrees(wrap_angle(ekf.pose[2] - psi_dot_true * 2.0)))
+    assert yaw_err_deg < 0.5
+    expected_sin_tilt = math.sin(math.acos(math.cos(theta) * math.cos(phi)))
+    assert abs(last_sin_tilt - expected_sin_tilt) < 0.02

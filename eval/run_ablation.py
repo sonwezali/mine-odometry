@@ -199,8 +199,13 @@ def run_ablation(bag_dir: Path, out_dir: Path, weights_path: Path) -> None:
                     r["v_raw"], r["dv_raw"], r["wheel_speeds"] = parsed
                     r["has_wheels"] = True
         elif kind == "imu":
-            omega_meas = float(msg.angular_velocity.z)
-            if not math.isfinite(omega_meas):
+            wx = float(msg.angular_velocity.x)
+            wy = float(msg.angular_velocity.y)
+            wz = float(msg.angular_velocity.z)
+            ax = float(msg.linear_acceleration.x)
+            ay = float(msg.linear_acceleration.y)
+            az = float(msg.linear_acceleration.z)
+            if not math.isfinite(wz):
                 continue
             for name, r in runners.items():
                 if r["last_imu_t"] is None:
@@ -218,11 +223,22 @@ def run_ablation(bag_dir: Path, out_dir: Path, weights_path: Path) -> None:
                 v_raw = r["v_raw"] if r["has_wheels"] else 0.0
                 dv_raw = r["dv_raw"] if r["has_wheels"] else 0.0
                 wheels = r["wheel_speeds"] if r["has_wheels"] else None
-                info = ekf.predict(dt, v_raw, dv_raw, omega_meas, wheels)
+                omega_eff, bg_scale, sin_tilt = ekf.update_attitude_and_project_yaw(
+                    dt, wx, wy, wz, ax, ay, az, v_raw
+                )
+                info = ekf.predict(
+                    dt,
+                    v_raw,
+                    dv_raw,
+                    omega_eff,
+                    wheels,
+                    sin_tilt=sin_tilt,
+                    bg_scale=bg_scale,
+                )
                 if info["stationary"]:
-                    ekf.update_zupt(omega_meas)
+                    ekf.update_zupt(wz)
                 elif r["has_wheels"]:
-                    ekf.update_track_width(dv_raw, omega_meas)
+                    ekf.update_track_width(dv_raw, wz)
 
                 x, y, psi = ekf.pose
                 r["traj"].append((t, x, y, 0.0, psi))
